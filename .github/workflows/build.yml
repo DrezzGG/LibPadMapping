@@ -7,8 +7,8 @@ on:
     branches:
       - main
     paths:
-      - 'jni/**'
-      - '.github/workflows/build.yml'
+      - "jni/**"
+      - ".github/workflows/build.yml"
 
 permissions:
   contents: read
@@ -17,6 +17,7 @@ jobs:
   build:
     name: Build Android Native Libraries
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
@@ -27,7 +28,7 @@ jobs:
         with:
           ndk-version: r27c
 
-      - name: Build 32-bit and 64-bit
+      - name: Build both ABIs
         working-directory: jni
         run: |
           ndk-build \
@@ -38,21 +39,28 @@ jobs:
             NDK_LIBS_OUT=build/libs \
             -j2
 
-      - name: Rename libraries
+      - name: Prepare release libraries
         run: |
+          set -e
+
           mkdir -p release/armeabi-v7a
           mkdir -p release/arm64-v8a
 
+          test -f jni/build/libs/armeabi-v7a/libPadMapping32.so
+          test -f jni/build/libs/arm64-v8a/libPadMapping64.so
+
           cp jni/build/libs/armeabi-v7a/libPadMapping32.so \
-            release/armeabi-v7a/libPadMapping32.so
+            release/armeabi-v7a/
 
           cp jni/build/libs/arm64-v8a/libPadMapping64.so \
-            release/arm64-v8a/libPadMapping64.so
+            release/arm64-v8a/
+
+          echo "Generated libraries:"
+          find release -type f -name "*.so"
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
           name: LibPadMapping-Android
           path: release/
-          if-no-files-f
-ound: error
+          if-no-files-found: error
