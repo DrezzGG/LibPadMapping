@@ -1,3 +1,4 @@
+
 LOCAL_PATH := $(call my-dir)
 
 include $(CLEAR_VARS)
@@ -10,9 +11,23 @@ else
     $(error Unsupported ABI: $(TARGET_ARCH_ABI))
 endif
 
-LOCAL_SRC_FILES := src/main.cpp
-LOCAL_CPPFLAGS := -std=c++17 -Wall -Wextra -fvisibility=hidden
+LOCAL_SRC_FILES := \
+    src/main.cpp \
+    src/config.cpp
+
+LOCAL_C_INCLUDES := \
+    $(LOCAL_PATH)/src
+
+LOCAL_CPPFLAGS := \
+    -std=c++17 \
+    -Wall \
+    -Wextra \
+    -fexceptions \
+    -frtti \
+    -fvisibility=hidden
+
 LOCAL_LDLIBS := -llog
+
 LOCAL_CXX_STL := c++_static
 
 include $(BUILD_SHARED_LIBRARY)
