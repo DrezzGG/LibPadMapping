@@ -29,6 +29,4 @@ LOCAL_CPPFLAGS := \
 
 LOCAL_LDLIBS := -llog
 
-LOCAL_CXX_STL := c++_static
-
 include $(BUILD_SHARED_LIBRARY)
