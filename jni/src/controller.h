@@ -4,9 +4,7 @@
 #include "input.h"
 #include "buttons.h"
 
-#include <vector>
 #include <unordered_set>
-#include <algorithm>
 
 namespace PadMapping {
 
@@ -79,5 +77,4 @@ private:
     ControllerState previous_;
 };
 
-} // n
-amespace PadMapping
+} // namespace PadMapping
