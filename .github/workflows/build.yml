@@ -1,0 +1,58 @@
+
+name: Build LibPadMapping
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'jni/**'
+      - '.github/workflows/build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Android Native Libraries
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Android NDK
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r27c
+
+      - name: Build 32-bit and 64-bit
+        working-directory: jni
+        run: |
+          ndk-build \
+            NDK_PROJECT_PATH=. \
+            APP_BUILD_SCRIPT=Android.mk \
+            NDK_APPLICATION_MK=Application.mk \
+            NDK_OUT=build/obj \
+            NDK_LIBS_OUT=build/libs \
+            -j2
+
+      - name: Rename libraries
+        run: |
+          mkdir -p release/armeabi-v7a
+          mkdir -p release/arm64-v8a
+
+          cp jni/build/libs/armeabi-v7a/libPadMapping32.so \
+            release/armeabi-v7a/libPadMapping32.so
+
+          cp jni/build/libs/arm64-v8a/libPadMapping64.so \
+            release/arm64-v8a/libPadMapping64.so
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: LibPadMapping-Android
+          path: release/
+          if-no-files-f
+ound: error
