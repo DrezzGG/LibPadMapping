@@ -13,7 +13,8 @@ endif
 
 LOCAL_SRC_FILES := \
     src/main.cpp \
-    src/config.cpp
+    src/config.cpp \
+    src/menu_api.cpp
 
 LOCAL_C_INCLUDES := \
     $(LOCAL_PATH)/src
