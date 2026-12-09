@@ -6,6 +6,12 @@
 #include <string>
 #include <vector>
 
+#if defined(__GNUC__)
+#define PAD_MENU_EXPORT __attribute__((visibility("default")))
+#else
+#define PAD_MENU_EXPORT
+#endif
+
 namespace PadMapping {
 
 class MenuAPI {
@@ -13,108 +19,74 @@ public:
     explicit MenuAPI(SettingsMenu* menu = nullptr)
         : menu_(menu) {}
 
-    void SetMenu(SettingsMenu* menu) {
-        menu_ = menu;
-    }
+    void SetMenu(SettingsMenu* menu);
+    void SetMode(int mode);
 
-    void SetMode(int mode) {
-        if (!menu_) return;
+    int GetGroupCount() const;
+    std::string GetGroupName(int index) const;
 
-        menu_->SetMode(
-            mode == 1
-                ? ControlMode::InVehicle
-                : ControlMode::OnFoot
-        );
-    }
-
-    int GetGroupCount() const {
-        if (!menu_) return 0;
-
-        return static_cast<int>(menu_->GetGroups().size());
-    }
-
-    std::string GetGroupName(int index) const {
-        if (!menu_ || index < 0) return {};
-
-        const auto groups = menu_->GetGroups();
-
-        if (static_cast<std::size_t>(index) >= groups.size()) {
-            return {};
-        }
-
-        return groups[index].name;
-    }
-
-    int GetActionCount(int groupIndex) const {
-        if (!menu_ || groupIndex < 0) return 0;
-
-        const auto groups = menu_->GetGroups();
-
-        if (static_cast<std::size_t>(groupIndex) >= groups.size()) {
-            return 0;
-        }
-
-        return static_cast<int>(
-            groups[groupIndex].actions.size()
-        );
-    }
+    int GetActionCount(int groupIndex) const;
 
     std::string GetActionName(
         int groupIndex,
         int actionIndex
-    ) const {
-        if (!menu_ || groupIndex < 0 || actionIndex < 0) {
-            return {};
-        }
-
-        const auto groups = menu_->GetGroups();
-
-        if (static_cast<std::size_t>(groupIndex) >= groups.size()) {
-            return {};
-        }
-
-        const auto& actions = groups[groupIndex].actions;
-
-        if (static_cast<std::size_t>(actionIndex) >= actions.size()) {
-            return {};
-        }
-
-        return actions[actionIndex].name;
-    }
+    ) const;
 
     std::string GetActionBinding(
         int groupIndex,
         int actionIndex
-    ) const {
-        if (!menu_ || groupIndex < 0 || actionIndex < 0) {
-            return {};
-        }
-
-        const auto groups = menu_->GetGroups();
-
-        if (static_cast<std::size_t>(groupIndex) >= groups.size()) {
-            return {};
-        }
-
-        const auto& actions = groups[groupIndex].actions;
-
-        if (static_cast<std::size_t>(actionIndex) >= actions.size()) {
-            return {};
-        }
-
-        return actions[actionIndex].binding;
-    }
+    ) const;
 
     bool SetActionBinding(
         const std::string& action,
         const std::vector<std::string>& buttons
-    ) {
-        return menu_ && menu_->ChangeBinding(action, buttons);
-    }
+    );
 
 private:
-    SettingsMenu* menu_
-;
+    SettingsMenu* menu_;
 };
 
 } // namespace PadMapping
+
+extern "C" {
+
+PAD_MENU_EXPORT void PadMapping_MenuInitialize(
+    PadMapping::SettingsMenu* menu
+);
+
+PAD_MENU_EXPORT void PadMapping_MenuSetMode(int mode);
+
+PAD_MENU_EXPORT int PadMapping_MenuGetGroupCount();
+
+PAD_MENU_EXPORT int PadMapping_MenuGetGroupName(
+    int index,
+    char* output,
+    unsigned int outputSize
+);
+
+PAD_MENU_EXPORT int PadMapping_MenuGetActionCount(
+    int groupIndex
+);
+
+PAD_MENU_EXPORT int PadMapping_MenuGetActionName(
+    int groupIndex,
+    int actionIndex,
+    char* output,
+    unsigned int outputSize
+);
+
+PAD_MENU_EXPORT int PadMapping_MenuGetActionBinding(
+    int groupIndex,
+    int actionIndex,
+    char* output,
+    unsigned int outputSize
+);
+
+PAD_MENU_EXPORT int PadMapping_MenuSetActionBinding(
+    const char* action,
+    const char* buttons
+);
+
+PAD_MENU_EXPORT void PadMapping_MenuShutdown();
+
+}
