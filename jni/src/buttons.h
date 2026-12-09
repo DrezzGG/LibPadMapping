@@ -2,24 +2,6 @@
 #pragma once
 
 #include <string>
-#include <algorithm>
-#include <cctype>
-
-namespace PadMapping {
-
-struct ButtonInfo {
-    const char* name;
-    int id;
-};
-
-inline constexpr ButtonInfo BUTTONS[] = {
-    {"Cross", 0},
-    {"Circle", 1},
-    {"Square", 2},
-
-#pragma once
-
-#include <string>
 #include <cctype>
 
 namespace PadMapping {
@@ -94,42 +76,3 @@ inline constexpr int BUTTON_COUNT =
     sizeof(BUTTONS) / sizeof(BUTTONS[0]);
 
 } // namespace PadMapping
-
-ic_cast<char>(std::tolower(c));
-        }
-    }
-
-    return result;
-}
-
-inline int ButtonNameToId(const std::string& name) {
-    const std::string normalized = NormalizeButtonName(name);
-
-    for (const auto& button : BUTTONS) {
-        if (NormalizeButtonName(button.name) == normalized) {
-            return button.id;
-        }
-    }
-
-    return -1;
-}
-
-inline const char* ButtonIdToName(int id) {
-    for (const auto& button : BUTTONS) {
-        if (button.id == id) {
-            return button.name;
-        }
-    }
-
-    return "Unknown";
-}
-
-inline bool IsValidButton(const std::string& name) {
-    return ButtonNameToId(name) >= 0;
-}
-
-inline constexpr int BUTTON_COUNT =
-    sizeof(BUTTONS) / sizeof(BUTTONS[0]);
-
-} /
-/ namespace PadMapping
