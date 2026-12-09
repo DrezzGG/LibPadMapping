@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <sstream>
+#include <vector>
 
 namespace PadMapping {
 
@@ -23,7 +24,7 @@ std::string Config::NormalizeKey(const std::string& key) {
     std::string result;
 
     for (unsigned char c : key) {
-        if (c == ' ' || c == '_') continue;
+        if (c == ' ' || c == '_' || c == '\t') continue;
         result += static_cast<char>(std::tolower(c));
     }
 
@@ -35,7 +36,7 @@ std::string Config::NormalizeButton(const std::string& button) {
 }
 
 std::string Config::ModeToSection(ControlMode mode) {
-    return mode == ControlMode::OnFoot ? "OnFoot" : "InVehicle";
+    return mode == ControlMode::InVehicle ? "InVehicle" : "OnFoot";
 }
 
 std::vector<std::string> Config::SplitButtons(const std::string& value) {
@@ -57,26 +58,32 @@ std::string Config::JoinButtons(
     std::string result;
 
     for (const auto& button : buttons) {
-        if (button.empty()) continue;
+        const std::string cleaned = Trim(button);
+        if (cleaned.empty()) continue;
 
         if (!result.empty()) result += ", ";
-        result += button;
+        result += cleaned;
     }
 
     return result;
 }
 
 bool Config::Initialize(const std::string& filePath) {
+    if (filePath.empty()) return false;
+
     path = filePath;
 
     std::ifstream file(path);
     if (!file.good()) {
         CreateDefault();
-        return Save();
+        initialized = Save();
+        return initialized;
     }
 
     file.close();
-    return Load();
+
+    initialized = Load();
+    return initialized;
 }
 
 bool Config::Load() {
@@ -93,8 +100,9 @@ bool Config::Load() {
     while (std::getline(file, line)) {
         line = Trim(line);
 
-        if (line.empty() || line[0] == ';' || line[0] == '#')
+        if (line.empty() || line[0] == ';' || line[0] == '#') {
             continue;
+        }
 
         if (line.front() == '[' && line.back() == ']') {
             currentSection = Trim(
@@ -106,15 +114,15 @@ bool Config::Load() {
         const auto separator = line.find('=');
         if (separator == std::string::npos) continue;
 
-        std::string key = Trim(line.substr(0, separator));
-        std::string value = Trim(line.substr(separator + 1));
+        const std::string key = Trim(line.substr(0, separator));
+        const std::string value = Trim(line.substr(separator + 1));
 
         if (!key.empty()) {
             values[currentSection][key] = value;
         }
     }
 
-    return true;
+    return file.eof() || file.good();
 }
 
 bool Config::Save() const {
@@ -126,12 +134,41 @@ bool Config::Save() const {
     file << "; PadMapping Configuration\n";
     file << "; Automatically generated native configuration\n\n";
 
-    for (const auto& section : values) {
-        file << "[" << section.first << "]\n";
+    // Global configuration, outside INI sections.
+    const auto general = values.find("General");
 
-        for (const auto& entry : section.second) {
-            file << entry.first << " = "
-                 << entry.second << "\n";
+    if (general != values.end()) {
+        const auto swapFix =
+            general->second.find("usb action button swap fix");
+
+        if (swapFix != general->second.end()) {
+            file << "usb action button swap fix = "
+                 << swapFix->second << "\n\n";
+        }
+    }
+
+    const std::vector<std::string> orderedSections = {
+        "Controller",
+        "OnFoot",
+        "InVehicle"
+    };
+
+    for (const auto& sectionName : orderedSections) {
+        const auto section = values.find(sectionName);
+        if (section == values.end()) continue;
+
+        file << "[" << sectionName << "]\n";
+
+        std::vector<std::string> keys;
+        for (const auto& entry : section->second) {
+            keys.push_back(entry.first);
+        }
+
+        std::sort(keys.begin(), keys.end());
+
+        for (const auto& key : keys) {
+            file << key << " = "
+                 << section->second.at(key) << "\n";
         }
 
         file << "\n";
@@ -149,8 +186,7 @@ void Config::CreateDefault() {
     Set("Controller", "Sensitivity", "1.0");
     Set("Controller", "TriggerThreshold", "0.10");
 
-    // ON FOOT: player movement, camera and combat
-    const std::string foot[][2] = {
+    const std::vector<std::pair<std::string, std::string>> foot = {
         {"attack", "Circle, R2"},
         {"alt_attack", "R2, Circle"},
         {"block", "Square"},
@@ -173,7 +209,6 @@ void Config::CreateDefault() {
         {"take_cover_left", "DPadUp"},
         {"take_cover_right", "DPadDown"},
 
-        // Menu and HUD
         {"radar", ""},
         {"vital_stats", ""},
         {"waypoint_blip", ""},
@@ -193,19 +228,16 @@ void Config::CreateDefault() {
         {"menu_back", ""},
         {"menu_map", ""},
 
-        // Gang commands
         {"gang_recruit", ""},
         {"gang_ignore", ""},
         {"gang_follow", ""},
         {"gang_hold_position", ""},
 
-        // Interaction
         {"phone", ""},
         {"drop_item", ""},
         {"grab", ""},
         {"kiss", ""},
 
-        // Mini-games
         {"basketball_shoot", ""},
         {"arcade_button", ""},
         {"arcade_power_off", ""},
@@ -232,11 +264,11 @@ void Config::CreateDefault() {
         {"t", ""}
     };
 
-    for (const auto& item : foot)
-        Set("OnFoot", item[0], item[1]);
+    for (const auto& item : foot) {
+        Set("OnFoot", item.first, item.second);
+    }
 
-    // IN VEHICLE: all vehicle types
-    const std::string vehicle[][2] = {
+    const std::vector<std::pair<std::string, std::string>> vehicle = {
         {"enter_car", "Triangle"},
         {"accelerate", "R2"},
         {"brake", "L2"},
@@ -258,7 +290,6 @@ void Config::CreateDefault() {
         {"stinger", ""},
         {"vehicle_attack", "Circle"},
 
-        // Vehicle extras
         {"auto_hydraulics", ""},
         {"lock_hydraulics", ""},
         {"vehicle_bomb", ""},
@@ -272,7 +303,6 @@ void Config::CreateDefault() {
         {"drop_crane", ""},
         {"toggle_landing_gear", "Cross"},
 
-        // Aircraft and helicopter
         {"flight_ascend", ""},
         {"flight_descend", ""},
         {"flight_primary_attack", "Circle"},
@@ -283,8 +313,9 @@ void Config::CreateDefault() {
         {"flight_alt_down", ""}
     };
 
-    for (const auto& item : vehicle)
-        Set("InVehicle", item[0], item[1]);
+    for (const auto& item : vehicle) {
+        Set("InVehicle", item.first, item.second);
+    }
 }
 
 std::string Config::GetString(
@@ -292,11 +323,18 @@ std::string Config::GetString(
     const std::string& key,
     const std::string& fallback
 ) const {
-    auto s = values.find(section);
-    if (s == values.end()) return fallback;
+    const auto sectionIt = values.find(section);
+    if (sectionIt == values.end()) return fallback;
 
-    auto v = s->second.find(key);
-    return v == s->second.end() ? fallback : v->second;
+    const std::string normalized = NormalizeKey(key);
+
+    for (const auto& entry : sectionIt->second) {
+        if (NormalizeKey(entry.first) == normalized) {
+            return entry.second;
+        }
+    }
+
+    return fallback;
 }
 
 int Config::GetInt(
@@ -308,11 +346,10 @@ int Config::GetInt(
     if (value.empty()) return fallback;
 
     char* end = nullptr;
-    long parsed = std::strtol(value.c_str(), &end, 10);
+    const long parsed = std::strtol(value.c_str(), &end, 10);
 
-    return end == value.c_str() || *end != '\0'
-        ? fallback
-        : static_cast<int>(parsed);
+    if (end == value.c_str() || *end != '\0') return fallback;
+    return static_cast<int>(parsed);
 }
 
 float Config::GetFloat(
@@ -324,11 +361,10 @@ float Config::GetFloat(
     if (value.empty()) return fallback;
 
     char* end = nullptr;
-    float parsed = std::strtof(value.c_str(), &end);
+    const float parsed = std::strtof(value.c_str(), &end);
 
-    return end == value.c_str() || *end != '\0'
-        ? fallback
-        : parsed;
+    if (end == value.c_str() || *end != '\0') return fallback;
+    return parsed;
 }
 
 bool Config::GetBool(
@@ -336,13 +372,10 @@ bool Config::GetBool(
     const std::string& key,
     bool fallback
 ) const {
-    std::string value = NormalizeKey(GetString(section, key));
+    const std::string value = NormalizeKey(GetString(section, key));
 
-    if (value == "1" || value == "true" || value == "on")
-        return true;
-
-    if (value == "0" || value == "false" || value == "off")
-        return false;
+    if (value == "1" || value == "true" || value == "on") return true;
+    if (value == "0" || value == "false" || value == "off") return false;
 
     return fallback;
 }
@@ -367,24 +400,22 @@ std::vector<std::string> Config::GetBinding(
     ControlMode mode,
     const std::string& action
 ) const {
-    return SplitButtons(
-        GetString(ModeToSection(mode), action)
-    );
+    return SplitButtons(GetString(ModeToSection(mode), action));
 }
 
 std::vector<ActionBinding> Config::GetActions(
     ControlMode mode
 ) const {
     std::vector<ActionBinding> result;
-    const std::string section = ModeToSection(mode);
+    const std::string sectionName = ModeToSection(mode);
 
-    auto found = values.find(section);
-    if (found == values.end()) return result;
+    const auto section = values.find(sectionName);
+    if (section == values.end()) return result;
 
-    for (const auto& entry : found->second) {
+    for (const auto& entry : section->second) {
         result.push_back({
             entry.first,
-            section,
+            sectionName,
             SplitButtons(entry.second)
         });
     }
@@ -404,4 +435,4 @@ bool Config::HasSection(const std::string& section) const {
     return values.find(section) != values.end();
 }
 
-}
+} // namespace PadMapping
